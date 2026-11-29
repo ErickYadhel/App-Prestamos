@@ -917,12 +917,10 @@ const Prestamos = () => {
     // ============================================
     // 🔥 CÁLCULO DE RENDIMIENTO MENSUAL Y ANUAL
     // ============================================
-    // Rendimiento Mensual = (Total Mensual Bruto / Capital Invertido) * 100
     const rendimientoMensualCalc = totalCapitalPrestado > 0 
       ? (totalMensualBruto / totalCapitalPrestado) * 100 
       : 0;
     
-    // Rendimiento Anual = Rendimiento Mensual * 12
     const rendimientoAnualCalc = rendimientoMensualCalc * 12;
     
     setRendimientoMensual(rendimientoMensualCalc);
@@ -1124,7 +1122,7 @@ const Prestamos = () => {
   };
 
   // ============================================
-  // FILTRO CORREGIDO
+  // 🔥 FILTRO CON "ACTIVO" POR DEFECTO
   // ============================================
   const filteredPrestamos = prestamos.filter(prestamo => {
     const searchLower = searchTerm.toLowerCase();
@@ -1139,13 +1137,17 @@ const Prestamos = () => {
     
     if (filters.clienteID && prestamo.clienteID !== filters.clienteID) return false;
     
-    if (filters.estado) {
-      if (filters.estado === 'moroso') {
-        const diasAtraso = calcularDiasAtraso(prestamo);
-        if (diasAtraso <= 0 && prestamo.estado !== 'moroso') return false;
-      } else if (prestamo.estado !== filters.estado) {
-        return false;
-      }
+    // 🔥 FILTRO DE ESTADO CON "ACTIVO" POR DEFECTO
+    // Si filters.estado está vacío → mostramos solo activos
+    // Si filters.estado es 'todos' → mostramos todos
+    // Si filters.estado tiene otro valor → filtramos por ese estado
+    const estadoFiltro = filters.estado || 'activo';
+    
+    if (estadoFiltro === 'moroso') {
+      const diasAtraso = calcularDiasAtraso(prestamo);
+      if (diasAtraso <= 0 && prestamo.estado !== 'moroso') return false;
+    } else if (estadoFiltro !== 'todos' && prestamo.estado !== estadoFiltro) {
+      return false;
     }
     
     if (filters.frecuencia && prestamo.frecuencia !== filters.frecuencia) return false;
@@ -1777,7 +1779,9 @@ const Prestamos = () => {
         </div>
       </StatsCardsContainer>
 
-      {/* Acciones rápidas */}
+      {/* ============================================ */}
+      {/* 🔥 ACCIONES RÁPIDAS CON BOTÓN "COMPLETADOS" AGREGADO */}
+      {/* ============================================ */}
       <div className={`rounded-xl shadow-xl border border-red-600/20 hover:border-red-600/40 transition-all duration-300 ${
         theme === 'dark' ? 'bg-gray-800' : 'bg-white'
       }`}>
@@ -1788,7 +1792,7 @@ const Prestamos = () => {
             </span>
             <button 
               onClick={() => {
-                setFilters({ ...filters, estado: '', rangoMonto: '', prioridad: '', diasMoraMin: '', diasMoraMax: '' });
+                setFilters({ ...filters, estado: 'todos', rangoMonto: '', prioridad: '', diasMoraMin: '', diasMoraMax: '' });
                 setSearchTerm('');
               }}
               className={`px-2 sm:px-3 py-1 rounded-full text-xs transition-colors ${
@@ -1808,6 +1812,16 @@ const Prestamos = () => {
               }`}
             >
               ✅ Activos ({stats.prestamosActivos})
+            </button>
+            <button 
+              onClick={() => setFilters({ ...filters, estado: 'completado' })}
+              className={`px-2 sm:px-3 py-1 rounded-full text-xs transition-colors ${
+                theme === 'dark'
+                  ? 'bg-blue-900/30 text-blue-400 hover:bg-blue-800/50'
+                  : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+              }`}
+            >
+              🏁 Completados ({stats.prestamosCompletados})
             </button>
             <button 
               onClick={() => setFilters({ ...filters, estado: 'moroso' })}

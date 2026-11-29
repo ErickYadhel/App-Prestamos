@@ -32,7 +32,11 @@ class Solicitud {
     interesAprobado = null,
     frecuenciaAprobada = null,
     fechaAprobacionCliente = null,
-    evidenciaFirma = null
+    evidenciaFirma = null,
+    generarComision = false,
+    porcentajeComision = 50,
+    garanteID = '',
+    garanteNombre = ''
   }) {
     this.id = id;
     this.clienteNombre = clienteNombre;
@@ -67,6 +71,11 @@ class Solicitud {
     this.frecuenciaAprobada = frecuenciaAprobada;
     this.fechaAprobacionCliente = fechaAprobacionCliente;
     this.evidenciaFirma = evidenciaFirma;
+    // 🔥 Campos de comisión (los 4)
+    this.generarComision = generarComision;
+    this.porcentajeComision = porcentajeComision;
+    this.garanteID = garanteID;
+    this.garanteNombre = garanteNombre;
   }
 
   validar() {

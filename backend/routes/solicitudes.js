@@ -38,10 +38,10 @@ function generarIdCliente(clienteNombre) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^a-z]/g, '');
-  
+
   // Capitalizar primera letra
   const idGenerado = nombreLimpio.charAt(0).toUpperCase() + nombreLimpio.slice(1);
-  
+
   console.log('🔑 ID de cliente generado:', idGenerado);
   return idGenerado;
 }
@@ -55,7 +55,7 @@ function generarIdSolicitud(clienteNombre, fechaSolicitud) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^a-z0-9]/g, '');
-  
+
   let fecha;
   if (fechaSolicitud instanceof Date) {
     fecha = fechaSolicitud;
@@ -64,19 +64,19 @@ function generarIdSolicitud(clienteNombre, fechaSolicitud) {
   } else {
     fecha = new Date();
   }
-  
+
   const dia = fecha.getDate();
   const mes = fecha.getMonth() + 1;
   const año = fecha.getFullYear().toString().slice(-2);
-  
+
   const fechaFormateada = `${dia}-${mes}-${año}`;
-  
+
   let idGenerado = `${nombreLimpio}${fechaFormateada}`;
-  
+
   if (idGenerado.length > 100) {
     idGenerado = idGenerado.substring(0, 100);
   }
-  
+
   console.log('🔑 ID de solicitud generado:', idGenerado);
   return idGenerado;
 }
@@ -90,7 +90,7 @@ function generarIdPrestamo(clienteNombre, fechaPrestamo) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^a-z0-9]/g, '');
-  
+
   let fecha;
   if (fechaPrestamo instanceof Date) {
     fecha = fechaPrestamo;
@@ -99,19 +99,19 @@ function generarIdPrestamo(clienteNombre, fechaPrestamo) {
   } else {
     fecha = new Date();
   }
-  
+
   const dia = fecha.getDate();
   const mes = fecha.getMonth() + 1;
   const año = fecha.getFullYear().toString().slice(-2);
-  
+
   const fechaFormateada = `${dia}-${mes}-${año}`;
-  
+
   let idGenerado = `${nombreLimpio}${fechaFormateada}`;
-  
+
   if (idGenerado.length > 100) {
     idGenerado = idGenerado.substring(0, 100);
   }
-  
+
   console.log('🔑 ID de préstamo generado:', idGenerado);
   return idGenerado;
 }
@@ -121,7 +121,7 @@ function generarIdPrestamo(clienteNombre, fechaPrestamo) {
 // ============================================
 function fechaToLocalString(fecha) {
   if (!fecha) return null;
-  
+
   let dateObj;
   if (fecha instanceof Date) {
     dateObj = fecha;
@@ -147,7 +147,7 @@ function fechaToLocalString(fecha) {
   } else {
     dateObj = new Date(fecha);
   }
-  
+
   if (isNaN(dateObj.getTime())) {
     const hoy = new Date();
     const day = String(hoy.getDate()).padStart(2, '0');
@@ -155,11 +155,11 @@ function fechaToLocalString(fecha) {
     const year = hoy.getFullYear();
     return `${day}-${month}-${year}`;
   }
-  
+
   const day = String(dateObj.getDate()).padStart(2, '0');
   const month = String(dateObj.getMonth() + 1).padStart(2, '0');
   const year = dateObj.getFullYear();
-  
+
   return `${day}-${month}-${year}`;
 }
 
@@ -178,13 +178,13 @@ function calcularPrimeraFechaPagoString(fechaPrestamoStr, frecuencia, config = {
   } else {
     fecha = new Date(fechaPrestamoStr);
   }
-  
+
   const dia = fecha.getDate();
   const mes = fecha.getMonth();
   const año = fecha.getFullYear();
-  
+
   let nuevaFecha;
-  
+
   switch (frecuencia) {
     case 'diario':
       nuevaFecha = new Date(fecha);
@@ -220,11 +220,11 @@ function calcularPrimeraFechaPagoString(fechaPrestamoStr, frecuencia, config = {
       nuevaFecha = new Date(fecha);
       nuevaFecha.setDate(dia + 30);
   }
-  
+
   const day = String(nuevaFecha.getDate()).padStart(2, '0');
   const month = String(nuevaFecha.getMonth() + 1).padStart(2, '0');
   const year = nuevaFecha.getFullYear();
-  
+
   return `${day}-${month}-${year}`;
 }
 
@@ -233,11 +233,11 @@ function calcularPrimeraFechaPagoString(fechaPrestamoStr, frecuencia, config = {
 // ============================================
 async function calcularScoreSolicitud(solicitud) {
   let score = 0;
-  
+
   const monto = Number(solicitud.montoSolicitado) || 0;
   const sueldo = Number(solicitud.sueldoCliente) || 0;
   const ratio = sueldo > 0 ? monto / sueldo : Infinity;
-  
+
   if (ratio <= 0.3) score += 40;
   else if (ratio <= 0.5) score += 30;
   else if (ratio <= 0.7) score += 20;
@@ -262,7 +262,7 @@ async function calcularScoreSolicitud(solicitud) {
     const hoy = new Date();
     const diffTime = Math.abs(hoy - fechaIngreso);
     const anosAntiguedad = diffTime / (1000 * 60 * 60 * 24 * 365.25);
-    
+
     if (anosAntiguedad >= 3) score += 5;
     else if (anosAntiguedad >= 1) score += 3;
     else if (anosAntiguedad > 0) score += 1;
@@ -303,28 +303,28 @@ router.get('/', async (req, res) => {
     query = query.orderBy('fechaSolicitud', 'desc');
 
     const solicitudesSnapshot = await query.get();
-    
+
     const solicitudes = [];
     solicitudesSnapshot.forEach(doc => {
       solicitudes.push({ id: doc.id, ...doc.data() });
     });
 
     let filtradas = solicitudes;
-    
+
     if (fechaDesde) {
       const desde = new Date(fechaDesde);
       filtradas = filtradas.filter(s => new Date(s.fechaSolicitud) >= desde);
     }
-    
+
     if (fechaHasta) {
       const hasta = new Date(fechaHasta);
       filtradas = filtradas.filter(s => new Date(s.fechaSolicitud) <= hasta);
     }
-    
+
     if (montoMin) {
       filtradas = filtradas.filter(s => s.montoSolicitado >= parseFloat(montoMin));
     }
-    
+
     if (montoMax) {
       filtradas = filtradas.filter(s => s.montoSolicitado <= parseFloat(montoMax));
     }
@@ -349,7 +349,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const doc = await db.collection('solicitudes').doc(req.params.id).get();
-    
+
     if (!doc.exists) {
       return res.status(404).json({
         success: false,
@@ -377,37 +377,37 @@ router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
-    
+
     const solicitudRef = db.collection('solicitudes').doc(id);
     const solicitudDoc = await solicitudRef.get();
-    
+
     if (!solicitudDoc.exists) {
       return res.status(404).json({
         success: false,
         error: 'Solicitud no encontrada'
       });
     }
-    
+
     const solicitudActual = solicitudDoc.data();
-    
+
     if (solicitudActual.estado !== 'pendiente') {
       return res.status(400).json({
         success: false,
         error: 'No se puede editar una solicitud que ya ha sido procesada'
       });
     }
-    
+
     updateData.fechaActualizacion = new Date().toISOString();
-    
+
     if (updateData.montoSolicitado || updateData.sueldoCliente || updateData.lugarTrabajo || updateData.puestoCliente) {
       const solicitudActualizada = { ...solicitudActual, ...updateData };
       updateData.scoreAnalisis = await calcularScoreSolicitud(solicitudActualizada);
     }
-    
+
     await solicitudRef.update(updateData);
-    
+
     const updatedDoc = await solicitudRef.get();
-    
+
     res.json({
       success: true,
       message: 'Solicitud actualizada correctamente',
@@ -429,7 +429,7 @@ router.post('/', async (req, res) => {
   try {
     const solicitudData = req.body;
     const solicitud = new Solicitud(solicitudData);
-    
+
     if (!solicitud.clienteNombre || !solicitud.telefono || !solicitud.montoSolicitado) {
       return res.status(400).json({
         success: false,
@@ -451,6 +451,10 @@ router.post('/', async (req, res) => {
     solicitud.fechaSolicitud = new Date();
     solicitud.estado = 'pendiente';
     solicitud.scoreAnalisis = await calcularScoreSolicitud(solicitud);
+
+    // 🔥 Persistir comisión desde la creación
+    solicitud.generarComision = solicitudData.generarComision === true || solicitudData.generarComision === 'true';
+    solicitud.porcentajeComision = Number(solicitudData.porcentajeComision) || 50;
 
     await docRef.set({ ...solicitud });
 
@@ -480,6 +484,7 @@ router.post('/', async (req, res) => {
     console.log(`📧 Notificación: Nueva solicitud de ${solicitud.clienteNombre}`);
     console.log(`📱 WhatsApp Admin: ${whatsappLink}`);
     console.log(`✅ Solicitud creada con ID: ${solicitud.id}`);
+    console.log(`💰 Generar comisión: ${solicitud.generarComision} (${solicitud.porcentajeComision}%)`);
 
     const clienteParaNotificacion = { id: null, nombre: solicitud.clienteNombre };
     await notificarNuevaSolicitud(solicitud, clienteParaNotificacion);
@@ -543,16 +548,95 @@ router.put('/:id/aprobar', async (req, res) => {
     }
 
     // ============================================
-    // 🔥 CREAR O ACTUALIZAR CLIENTE CON ID PERSONALIZADO (BASADO EN NOMBRE)
+    // 🔥 BUSCAR O CREAR CLIENTE (EVITA DUPLICADOS)
     // ============================================
     let clienteID = solicitudData.clienteID;
-    
-    if (!clienteID) {
-      // Generar ID personalizado para el cliente (ej: "JuanPerez")
+    let clienteExistente = null;
+
+    // 1) Si la solicitud ya trae clienteID, verificar que exista
+    if (clienteID) {
+      const clienteDoc = await db.collection('clientes').doc(clienteID).get();
+      if (clienteDoc.exists) {
+        clienteExistente = { id: clienteDoc.id, ...clienteDoc.data() };
+      }
+    }
+
+    // 2) Buscar por cédula
+    if (!clienteExistente && solicitudData.cedula) {
+      const snapCedula = await db.collection('clientes')
+        .where('cedula', '==', solicitudData.cedula)
+        .limit(1)
+        .get();
+      if (!snapCedula.empty) {
+        const doc = snapCedula.docs[0];
+        clienteExistente = { id: doc.id, ...doc.data() };
+      }
+    }
+
+    // 3) Buscar por teléfono
+    if (!clienteExistente && solicitudData.telefono) {
+      const snapTel = await db.collection('clientes')
+        .where('telefono', '==', solicitudData.telefono)
+        .limit(1)
+        .get();
+      if (!snapTel.empty) {
+        const doc = snapTel.docs[0];
+        clienteExistente = { id: doc.id, ...doc.data() };
+      }
+    }
+
+    // 4) Buscar por el ID derivado del nombre
+    if (!clienteExistente) {
       const idClientePersonalizado = generarIdCliente(solicitudData.clienteNombre);
-      const clienteRef = db.collection('clientes').doc(idClientePersonalizado);
+      const clienteDoc = await db.collection('clientes').doc(idClientePersonalizado).get();
+      if (clienteDoc.exists) {
+        clienteExistente = { id: clienteDoc.id, ...clienteDoc.data() };
+      }
+    }
+
+    // 5) Decidir: reutilizar o crear
+    if (clienteExistente) {
+      clienteID = clienteExistente.id;
+      console.log(`♻️ Cliente existente reutilizado: ${clienteID}`);
+      console.log(`   - Nombre: ${clienteExistente.nombre}`);
+      console.log(`   - Teléfono: ${clienteExistente.telefono}`);
+      console.log(`   - Cédula: ${clienteExistente.cedula}`);
+
+      // Actualizar solo campos vacíos con datos de la solicitud
+      const actualizaciones = {};
+      const campos = {
+        cedula: solicitudData.cedula,
+        telefono: solicitudData.telefono,
+        email: solicitudData.email,
+        direccion: solicitudData.direccion,
+        provincia: solicitudData.provincia,
+        lugarTrabajo: solicitudData.lugarTrabajo,
+        puestoCliente: solicitudData.puestoCliente,
+        sueldoCliente: solicitudData.sueldoCliente,
+        bancoCliente: solicitudData.bancoCliente,
+        cuentaCliente: solicitudData.cuentaCliente,
+        tipoCuenta: solicitudData.tipoCuenta
+      };
+      for (const [key, val] of Object.entries(campos)) {
+        if (val && !clienteExistente[key]) {
+          actualizaciones[key] = val;
+        }
+      }
+      if (Object.keys(actualizaciones).length > 0) {
+        actualizaciones.fechaActualizacion = new Date();
+        await db.collection('clientes').doc(clienteID).update(actualizaciones);
+        console.log(`📝 Cliente ${clienteID} actualizado con campos faltantes:`, Object.keys(actualizaciones));
+      }
+
+      // Asegurar que la solicitud quede con el clienteID correcto
+      if (solicitudData.clienteID !== clienteID) {
+        await solicitudRef.update({ clienteID: clienteID });
+      }
+    } else {
+      // Crear nuevo cliente con ID personalizado
+      const idClientePersonalizado = generarIdCliente(solicitudData.clienteNombre);
       clienteID = idClientePersonalizado;
-      
+
       const clienteData = {
         id: clienteID,
         nombre: solicitudData.clienteNombre,
@@ -579,48 +663,13 @@ router.put('/:id/aprobar', async (req, res) => {
         tipoCuenta: solicitudData.tipoCuenta || 'ahorro'
       };
 
-      await clienteRef.set(clienteData);
+      await db.collection('clientes').doc(clienteID).set(clienteData);
       console.log(`✅ Cliente creado con ID personalizado: ${clienteID}`);
       console.log(`   - Nombre: ${clienteData.nombre}`);
       console.log(`   - Teléfono: ${clienteData.telefono}`);
       console.log(`   - Cédula: ${clienteData.cedula}`);
       console.log(`   - Email: ${clienteData.email}`);
       console.log(`   - Dirección: ${clienteData.direccion}`);
-    } else {
-      // Verificar si el cliente existente tiene un ID automático, si es así, migrar a ID personalizado
-      const clienteExistenteRef = db.collection('clientes').doc(clienteID);
-      const clienteExistenteDoc = await clienteExistenteRef.get();
-      
-      if (clienteExistenteDoc.exists) {
-        // Si el ID es automático (ej: contiene caracteres aleatorios), migrar a ID personalizado
-        const idPersonalizadoCliente = generarIdCliente(solicitudData.clienteNombre);
-        
-        // Verificar si ya existe un cliente con el ID personalizado
-        const clientePersonalizadoRef = db.collection('clientes').doc(idPersonalizadoCliente);
-        const clientePersonalizadoDoc = await clientePersonalizadoRef.get();
-        
-        if (!clientePersonalizadoDoc.exists) {
-          // Migrar datos al nuevo ID personalizado
-          const clienteData = clienteExistenteDoc.data();
-          await clientePersonalizadoRef.set({ ...clienteData, id: idPersonalizadoCliente });
-          
-          // Actualizar solicitud con el nuevo clienteID
-          await solicitudRef.update({ clienteID: idPersonalizadoCliente });
-          clienteID = idPersonalizadoCliente;
-          
-          // Opcional: eliminar el documento antiguo
-          // await clienteExistenteRef.delete();
-          
-          console.log(`✅ Cliente migrado a ID personalizado: ${clienteID}`);
-        } else {
-          // Ya existe un cliente con ID personalizado, usar ese
-          clienteID = idPersonalizadoCliente;
-          await solicitudRef.update({ clienteID: clienteID });
-          console.log(`✅ Usando cliente existente con ID personalizado: ${clienteID}`);
-        }
-      } else {
-        console.log(`✅ Cliente existente con ID: ${clienteID}`);
-      }
     }
 
     // ============================================
@@ -631,18 +680,32 @@ router.put('/:id/aprobar', async (req, res) => {
     const hoyMonth = String(hoy.getMonth() + 1).padStart(2, '0');
     const hoyYear = hoy.getFullYear();
     const fechaPrestamoStr = `${hoyDay}-${hoyMonth}-${hoyYear}`;
-    
+
     const montoFinal = parseFloat(montoAprobado) || parseFloat(solicitudData.montoSolicitado);
     const interesFinal = parseFloat(interesPercent) || 10;
     const frecuenciaFinal = frecuencia || solicitudData.frecuencia || 'quincenal';
-    
+
+    // 🔥 Heredar comisión de la solicitud si no viene en el body
+    const generarComisionFinal = (generarComision !== undefined)
+      ? generarComision
+      : (solicitudData.generarComision || false);
+    const porcentajeComisionFinal = porcentajeComision || solicitudData.porcentajeComision || 50;
+
     const primeraFechaPagoStr = calcularPrimeraFechaPagoString(fechaPrestamoStr, frecuenciaFinal, {});
     const idPrestamoPersonalizado = generarIdPrestamo(solicitudData.clienteNombre, hoy);
-    
-    const prestamoRef = db.collection('prestamos').doc(idPrestamoPersonalizado);
-    
+
+    // Si ya existe un préstamo con ese ID, añadir timestamp para unicidad
+    let idPrestamoFinal = idPrestamoPersonalizado;
+    const prestamoExistenteDoc = await db.collection('prestamos').doc(idPrestamoFinal).get();
+    if (prestamoExistenteDoc.exists) {
+      idPrestamoFinal = `${idPrestamoPersonalizado}_${Date.now()}`;
+      console.log(`⚠️ Ya existía préstamo con ID ${idPrestamoPersonalizado}, usando: ${idPrestamoFinal}`);
+    }
+
+    const prestamoRef = db.collection('prestamos').doc(idPrestamoFinal);
+
     console.log('📊 Datos del préstamo a crear:');
-    console.log('  - ID Personalizado:', idPrestamoPersonalizado);
+    console.log('  - ID Personalizado:', idPrestamoFinal);
     console.log('  - Monto:', montoFinal);
     console.log('  - Interés:', interesFinal);
     console.log('  - Frecuencia:', frecuenciaFinal);
@@ -651,10 +714,11 @@ router.put('/:id/aprobar', async (req, res) => {
     console.log('  - Cédula cliente:', solicitudData.cedula);
     console.log('  - Teléfono cliente:', solicitudData.telefono);
     console.log('  - ID Cliente personalizado:', clienteID);
-    console.log('  - Generar comisión:', generarComision);
-    
+    console.log('  - Generar comisión:', generarComisionFinal);
+    console.log('  - Porcentaje comisión:', porcentajeComisionFinal);
+
     const prestamoData = {
-      id: idPrestamoPersonalizado,
+      id: idPrestamoFinal,
       clienteID: clienteID,
       clienteNombre: solicitudData.clienteNombre,
       cedula: solicitudData.cedula || '',
@@ -676,14 +740,14 @@ router.put('/:id/aprobar', async (req, res) => {
       tipoCuenta: solicitudData.tipoCuenta || 'ahorro',
       historialPagos: [],
       fechaActualizacion: new Date(),
-      generarComision: generarComision || false,
+      generarComision: generarComisionFinal,
       garanteID: garanteID || null,
       garanteNombre: garanteNombre || null,
-      porcentajeComision: porcentajeComision || 50
+      porcentajeComision: porcentajeComisionFinal
     };
 
     await prestamoRef.set(prestamoData);
-    console.log(`✅ Préstamo creado con ID: ${idPrestamoPersonalizado}`);
+    console.log(`✅ Préstamo creado con ID: ${idPrestamoFinal}`);
 
     // Actualizar la solicitud
     const actualizaciones = {
@@ -695,7 +759,9 @@ router.put('/:id/aprobar', async (req, res) => {
       interesAprobado: interesFinal,
       frecuenciaAprobada: frecuenciaFinal,
       clienteID: clienteID,
-      prestamoId: idPrestamoPersonalizado
+      prestamoId: idPrestamoFinal,
+      generarComision: generarComisionFinal,
+      porcentajeComision: porcentajeComisionFinal
     };
 
     await solicitudRef.update(actualizaciones);
@@ -715,7 +781,7 @@ Su solicitud de préstamo ha sido APROBADA:
 📋 Detalles del préstamo:
 • Capital Inicial: RD$ ${montoFinal?.toLocaleString()}
 • Interés por periodo: RD$ ${pagoEstimado?.toLocaleString()}
-• ID Préstamo: ${idPrestamoPersonalizado}
+• ID Préstamo: ${idPrestamoFinal}
 
 - EYS Inversiones - Confianza y Servicio`;
 
@@ -723,7 +789,7 @@ Su solicitud de préstamo ha sido APROBADA:
 
     console.log(`✅ Solicitud aprobada: ${solicitudData.clienteNombre}`);
     console.log(`📱 WhatsApp Cliente: ${whatsappCliente}`);
-    console.log(`💰 Préstamo creado: ${idPrestamoPersonalizado}`);
+    console.log(`💰 Préstamo creado: ${idPrestamoFinal}`);
     console.log(`👤 Cliente ID personalizado: ${clienteID}`);
 
     const clienteParaNotificacion = { id: clienteID, nombre: solicitudData.clienteNombre };
@@ -734,8 +800,9 @@ Su solicitud de préstamo ha sido APROBADA:
       data: { 
         id, 
         ...actualizaciones,
-        prestamoId: idPrestamoPersonalizado,
-        clienteID: clienteID
+        prestamoId: idPrestamoFinal,
+        clienteID: clienteID,
+        clienteReutilizado: !!clienteExistente
       },
       notificaciones: {
         whatsappCliente: whatsappCliente,
@@ -838,28 +905,28 @@ Agradecemos su interés en nuestros servicios. Puede volver a solicitar en el fu
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const solicitudRef = db.collection('solicitudes').doc(id);
     const solicitudDoc = await solicitudRef.get();
-    
+
     if (!solicitudDoc.exists) {
       return res.status(404).json({
         success: false,
         error: 'Solicitud no encontrada'
       });
     }
-    
+
     const solicitudData = solicitudDoc.data();
-    
+
     if (solicitudData.estado === 'aprobada') {
       return res.status(400).json({
         success: false,
         error: 'No se puede eliminar una solicitud que ya ha sido aprobada'
       });
     }
-    
+
     await solicitudRef.delete();
-    
+
     res.json({
       success: true,
       message: 'Solicitud eliminada correctamente'
@@ -879,7 +946,7 @@ router.delete('/:id', async (req, res) => {
 router.get('/estadisticas/avanzadas', async (req, res) => {
   try {
     const solicitudesSnapshot = await db.collection('solicitudes').get();
-    
+
     const solicitudes = [];
     solicitudesSnapshot.forEach(doc => {
       solicitudes.push(doc.data());

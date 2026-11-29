@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   XMarkIcon,
@@ -10,7 +10,8 @@ import {
   DocumentTextIcon,
   ShieldCheckIcon,
   SparklesIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  GiftIcon
 } from '@heroicons/react/24/outline';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -26,9 +27,34 @@ const AprobarSolicitudModal = ({ solicitud, onClose, onAprobado, onError }) => {
     interesPercent: 10,
     frecuencia: solicitud.frecuencia || 'quincenal',
     observaciones: '',
-    enviarWhatsApp: true
+    enviarWhatsApp: true,
+    // 🔥 Campos de comisión heredados de la solicitud
+    generarComision: solicitud.generarComision || false,
+    garanteID: solicitud.garanteID || '',
+    garanteNombre: solicitud.garanteNombre || '',
+    porcentajeComision: solicitud.porcentajeComision || 50
   });
   const [loading, setLoading] = useState(false);
+  const [garantes, setGarantes] = useState([]);
+  const [cargandoGarantes, setCargandoGarantes] = useState(false);
+
+  // Cargar garantes para el select
+  useEffect(() => {
+    const fetchGarantes = async () => {
+      try {
+        setCargandoGarantes(true);
+        const response = await api.get('/garantes');
+        if (response.success) {
+          setGarantes(response.data || []);
+        }
+      } catch (err) {
+        console.error('Error fetching garantes:', err);
+      } finally {
+        setCargandoGarantes(false);
+      }
+    };
+    fetchGarantes();
+  }, []);
 
   const calcularPagoEstimado = () => {
     const monto = parseFloat(formData.montoAprobado) || 0;
@@ -41,6 +67,17 @@ const AprobarSolicitudModal = ({ solicitud, onClose, onAprobado, onError }) => {
     setFormData(prev => ({
       ...prev,
       [name]: value
+    }));
+  };
+
+  const handleGaranteChange = (e) => {
+    const garanteId = e.target.value;
+    const garante = garantes.find(g => g.id === garanteId);
+    setFormData(prev => ({
+      ...prev,
+      garanteID: garanteId,
+      // Si el garante no está en la lista aún, conservar el nombre que ya teníamos
+      garanteNombre: garante?.nombre || (garanteId === prev.garanteID ? prev.garanteNombre : '')
     }));
   };
 
@@ -78,48 +115,43 @@ Su solicitud de préstamo ha sido *APROBADA*:
       id: solicitud.id,
       cliente: solicitud.clienteNombre,
       estadoActual: solicitud.estado,
-      generarComision: solicitud.generarComision,
-      garanteID: solicitud.garanteID,
-      porcentajeComision: solicitud.porcentajeComision
+      generarComisionOriginal: solicitud.generarComision,
+      garanteIDOriginal: solicitud.garanteID
     });
-    console.log('📝 Datos del formulario:', formData);
+    console.log('📝 Datos del formulario (comisión editable):', {
+      generarComision: formData.generarComision,
+      garanteID: formData.garanteID,
+      garanteNombre: formData.garanteNombre,
+      porcentajeComision: formData.porcentajeComision
+    });
     console.log('👤 Usuario aprobador:', user?.email);
 
     try {
-      console.log('📡 [API] Enviando solicitud a /solicitudes/${solicitud.id}/aprobar');
       const response = await api.put(`/solicitudes/${solicitud.id}/aprobar`, {
         montoAprobado: parseFloat(formData.montoAprobado),
         interesPercent: parseFloat(formData.interesPercent),
         frecuencia: formData.frecuencia,
         observaciones: formData.observaciones,
         aprobadoPor: user?.email,
-        // NUEVOS CAMPOS DE COMISIÓN - tomados de la solicitud original
-        generarComision: solicitud.generarComision || false,
-        garanteID: solicitud.garanteID || null,
-        garanteNombre: solicitud.garanteNombre || null,
-        porcentajeComision: solicitud.porcentajeComision || 50
+        // 🔥 Usar los valores editados en el modal (no los originales)
+        generarComision: formData.generarComision || false,
+        garanteID: formData.garanteID || null,
+        garanteNombre: formData.garanteNombre || null,
+        porcentajeComision: parseFloat(formData.porcentajeComision) || 50
       });
 
       console.log('📡 [API] Respuesta del backend:', response);
 
       if (response.success) {
         console.log('✅ [Backend] Solicitud aprobada exitosamente');
-        console.log('📦 Datos recibidos:', response.data);
         
         if (response.data.prestamoId) {
-          console.log('💰 Préstamo creado con ID:', response.data.prestamoId);
-          
           const prestamoDoc = await getDoc(doc(db, 'prestamos', response.data.prestamoId));
           if (prestamoDoc.exists()) {
             console.log('✅ Préstamo verificado en Firestore:', prestamoDoc.data());
-          } else {
-            console.warn('⚠️ Préstamo no encontrado en Firestore después de creación');
           }
-        } else {
-          console.warn('⚠️ No se recibió prestamoId en la respuesta');
         }
         
-        console.log('🔄 Actualizando solicitud en Firestore...');
         const solicitudRef = doc(db, 'solicitudes', solicitud.id);
         await updateDoc(solicitudRef, {
           estado: 'aprobada',
@@ -129,23 +161,20 @@ Su solicitud de préstamo ha sido *APROBADA*:
           interesAprobado: parseFloat(formData.interesPercent),
           frecuenciaAprobada: formData.frecuencia,
           fechaDecision: new Date().toISOString(),
-          aprobadoPor: user?.email
+          aprobadoPor: user?.email,
+          generarComision: formData.generarComision || false,
+          garanteID: formData.garanteID || null,
+          garanteNombre: formData.garanteNombre || null,
+          porcentajeComision: parseFloat(formData.porcentajeComision) || 50
         });
         
-        console.log('✅ Solicitud actualizada en Firestore');
-        
         enviarWhatsAppAprobacion();
-        console.log('📱 WhatsApp enviado al cliente');
-        
-        console.log('🎉 Proceso completado, cerrando modal y recargando...');
         onAprobado();
       } else {
-        console.error('❌ [Backend] Error en la respuesta:', response);
         throw new Error(response.error || 'Error al aprobar la solicitud');
       }
     } catch (error) {
       console.error('❌ [AprobarSolicitudModal] Error en el proceso:', error);
-      console.error('Stack trace:', error.stack);
       onError(error.message);
     } finally {
       setLoading(false);
@@ -319,6 +348,90 @@ Su solicitud de préstamo ha sido *APROBADA*:
                     </select>
                   </div>
                 </div>
+              </div>
+
+              {/* ============================================ */}
+              {/* 🔥 CONFIGURACIÓN DE COMISIÓN (EDITABLE) */}
+              {/* ============================================ */}
+              <div className={`p-4 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-50'} border border-green-600/20`}>
+                <div className="flex items-center space-x-2 mb-3">
+                  <GiftIcon className="h-5 w-5 text-green-600" />
+                  <h3 className={`text-sm font-medium ${theme === 'dark' ? 'text-green-400' : 'text-green-900'}`}>
+                    Configuración de Comisión
+                  </h3>
+                </div>
+
+                <label className="flex items-center space-x-3 cursor-pointer mb-3">
+                  <input
+                    type="checkbox"
+                    checked={formData.generarComision}
+                    onChange={(e) => setFormData({ ...formData, generarComision: e.target.checked })}
+                    className="h-4 w-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
+                  />
+                  <span className={`text-sm font-medium ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Generar comisión para garante
+                  </span>
+                </label>
+
+                {formData.generarComision && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6">
+                    <div>
+                      <label className={`block text-xs font-medium mb-1 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
+                        Garante *
+                      </label>
+                      <select
+                        value={formData.garanteID}
+                        onChange={handleGaranteChange}
+                        className={`w-full px-3 py-2 rounded-lg border-2 text-sm ${
+                          theme === 'dark'
+                            ? 'bg-gray-800 border-gray-700 text-white focus:border-green-500'
+                            : 'bg-white border-gray-200 text-gray-900 focus:border-green-500'
+                        }`}
+                        disabled={cargandoGarantes}
+                      >
+                        <option value="">Seleccionar garante</option>
+
+                        {/* 🔥 Si el garanteID guardado NO está en la lista cargada, mostrar opción provisional */}
+                        {formData.garanteID && !garantes.some(g => g.id === formData.garanteID) && (
+                          <option value={formData.garanteID}>
+                            {formData.garanteNombre || formData.garanteID} (cargando...)
+                          </option>
+                        )}
+
+                        {garantes.map(g => (
+                          <option key={g.id} value={g.id}>
+                            {g.nombre} - {g.telefono || 'Sin teléfono'}
+                          </option>
+                        ))}
+                      </select>
+                      {cargandoGarantes && (
+                        <p className="text-xs text-gray-500 mt-1">Cargando garantes...</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className={`block text-xs font-medium mb-1 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
+                        Porcentaje de Comisión (%)
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.porcentajeComision}
+                        onChange={(e) => setFormData({ ...formData, porcentajeComision: e.target.value })}
+                        className={`w-full px-3 py-2 rounded-lg border-2 text-sm ${
+                          theme === 'dark'
+                            ? 'bg-gray-800 border-gray-700 text-white focus:border-green-500'
+                            : 'bg-white border-gray-200 text-gray-900 focus:border-green-500'
+                        }`}
+                        min="0"
+                        max="100"
+                        step="5"
+                      />
+                      <p className={`text-xs mt-1 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>
+                        El garante recibirá este % del interés pagado
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className={`p-4 rounded-lg ${theme === 'dark' ? 'bg-green-900/20' : 'bg-green-50'} border border-green-600/20`}>

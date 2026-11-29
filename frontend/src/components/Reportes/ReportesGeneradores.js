@@ -794,7 +794,7 @@ export const generarProyeccionGanancias = (prestamos) => {
   return {
     columnas, filas: proyecciones,
     resumen: {
-      'Ganancia Total Proyectada': `RD$ ${totalProyectada.toFixed(0).toLocaleString()}`,
+      'Ganancia Total Proyectada': `RD$ ${totalProyectado.toFixed(0).toLocaleString()}`,  // ✅ CORREGIDO
       'Meses Proyectados': proyecciones.length,
     }
   };
@@ -1106,7 +1106,7 @@ export const generarRentabilidad = (prestamos, pagos) => {
 // ============================================
 // EXPORTAR TODO
 // ============================================
-export default {
+const ReportesGeneradores = {
   // Utilidades
   parseFecha, formatearFecha, formatearFechaHora, formatearMonto, formatearMontoCorto,
   estaEnRango, obtenerRangoQuincena, obtenerRangoMes, obtenerRangoSemana,
@@ -1123,3 +1123,5 @@ export default {
   generarReporteDiario, generarComparativoMensual, generarTopClientes,
   generarComisionesPorGarante, generarFlujoCaja, generarRentabilidad,
 };
+
+export default ReportesGeneradores;

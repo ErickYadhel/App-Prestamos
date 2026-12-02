@@ -42,14 +42,13 @@ const formatMonto = (valor) => {
 };
 
 // ============================================
-// COMPONENTE DE INPUT CON FORMATO DE MONTO (CORREGIDO)
+// COMPONENTE DE INPUT CON FORMATO DE MONTO
 // ============================================
 const MontoInput = ({ value, onChange, label, error, disabled, placeholder, className = '' }) => {
   const { theme } = useTheme();
   const [displayValue, setDisplayValue] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
-  // Actualizar display cuando value cambia desde fuera
   useEffect(() => {
     if (!isFocused) {
       if (value === undefined || value === null || value === 0) {
@@ -67,33 +66,21 @@ const MontoInput = ({ value, onChange, label, error, disabled, placeholder, clas
 
   const handleChange = (e) => {
     const rawValue = e.target.value;
-    
-    // Limpiar: solo números y punto decimal
     let cleanValue = rawValue.replace(/[^0-9.]/g, '');
-    
-    // Manejar múltiples puntos decimales
     const parts = cleanValue.split('.');
     if (parts.length > 2) {
       cleanValue = parts[0] + '.' + parts.slice(1).join('');
     }
-    
-    // Convertir a número
     let numero = parseFloat(cleanValue);
-    
     if (isNaN(numero)) {
       numero = 0;
     }
-    
-    // Actualizar el valor en el estado padre
     onChange(numero);
-    
-    // Actualizar display (sin formato durante edición)
     setDisplayValue(rawValue);
   };
 
   const handleFocus = () => {
     setIsFocused(true);
-    // Al hacer focus, mostrar el número sin formato para editar
     if (value && value !== 0) {
       setDisplayValue(value.toString());
     }
@@ -101,7 +88,6 @@ const MontoInput = ({ value, onChange, label, error, disabled, placeholder, clas
 
   const handleBlur = () => {
     setIsFocused(false);
-    // Al perder focus, formatear el número
     if (value && value !== 0) {
       setDisplayValue(formatMonto(value));
     } else {
@@ -427,11 +413,11 @@ const DistribucionPago = ({ distribucion, configMora, prestamo }) => {
 // ============================================
 // COMPONENTE PRINCIPAL
 // ============================================
-const RegistrarPagoModal = ({ prestamos, onClose, onPagoRegistrado }) => {
+const RegistrarPagoModal = ({ prestamos, onClose, onPagoRegistrado, prestamoPreseleccionado = null }) => {
   const { theme } = useTheme();
   
   const [formData, setFormData] = useState({
-    prestamoID: '',
+    prestamoID: prestamoPreseleccionado || '',
     montoTotal: 0,
     fechaPago: new Date().toISOString().split('T')[0],
     nota: '',
@@ -736,8 +722,6 @@ const RegistrarPagoModal = ({ prestamos, onClose, onPagoRegistrado }) => {
         const [year, month, day] = fechaPagoString.split('-');
         fechaPagoString = `${day}-${month}-${year}`;
       }
-      
-      console.log('📅 Fecha pago seleccionada (DD-MM-YYYY):', fechaPagoString);
       
       const datosPago = {
         prestamoID: formData.prestamoID,

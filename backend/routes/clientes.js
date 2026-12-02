@@ -10,54 +10,40 @@ const db = admin.firestore();
 // FUNCIÓN PARA GENERAR ID LIMPIO
 // ============================================
 const generarIdCliente = (nombre) => {
-  // Limpiar el nombre: eliminar acentos, espacios y caracteres especiales
   const limpio = nombre
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '') // Eliminar acentos
-    .replace(/[^a-zA-Z0-9\s]/g, '') // Eliminar caracteres especiales
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9\s]/g, '')
     .trim()
-    .replace(/\s+/g, ' '); // Múltiples espacios a uno solo
-  
-  // Convertir a PascalCase (JuanPerez)
+    .replace(/\s+/g, ' ');
+
   const pascalCase = limpio
     .split(' ')
     .map(palabra => palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase())
     .join('');
-  
-  // Añadir timestamp si es necesario para evitar colisiones
-  // Opcional: añadir sufijo numérico si hay duplicados
+
   return pascalCase;
 };
 
-// ============================================
-// FUNCIÓN PARA VERIFICAR Y GENERAR ID ÚNICO
-// ============================================
 const generarIdUnico = async (nombreBase, contador = 0) => {
   let idBase = generarIdCliente(nombreBase);
-  
-  if (contador > 0) {
-    idBase = `${idBase}${contador}`;
-  }
-  
-  // Verificar si ya existe un documento con ese ID
+  if (contador > 0) idBase = `${idBase}${contador}`;
+
   const docRef = db.collection('clientes').doc(idBase);
   const docSnap = await docRef.get();
-  
-  if (docSnap.exists) {
-    // Si existe, intentar con contador +1
-    return generarIdUnico(nombreBase, contador + 1);
-  }
-  
+
+  if (docSnap.exists) return generarIdUnico(nombreBase, contador + 1);
   return idBase;
 };
 
-// POST /api/clientes - Crear nuevo cliente (MODIFICADO)
+// ============================================
+// POST /api/clientes - Crear cliente
+// ============================================
 router.post('/', async (req, res) => {
   try {
     const clienteData = req.body;
     console.log('Creando nuevo cliente:', clienteData);
 
-    // Validar nombre
     if (!clienteData.nombre || clienteData.nombre.trim().length < 2) {
       return res.status(400).json({
         success: false,
@@ -66,11 +52,9 @@ router.post('/', async (req, res) => {
     }
 
     const cliente = new Cliente(clienteData);
-    
-    // Validar datos del cliente
     cliente.validar();
 
-    // Verificar si la cédula ya existe
+    // Verificar cédula duplicada
     const cedulaExistente = await db.collection('clientes')
       .where('cedula', '==', cliente.cedula)
       .get();
@@ -82,24 +66,18 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // 🔥 GENERAR ID PERSONALIZADO BASADO EN EL NOMBRE
     const idPersonalizado = await generarIdUnico(clienteData.nombre);
-    console.log(`📝 ID generado: ${idPersonalizado} para cliente: ${clienteData.nombre}`);
+    console.log(`📝 ID generado: ${idPersonalizado}`);
 
-    // Crear en Firestore con ID personalizado
     const docRef = db.collection('clientes').doc(idPersonalizado);
     cliente.id = idPersonalizado;
     cliente.fechaCreacion = new Date();
     cliente.activo = true;
-    cliente.nombreOriginal = clienteData.nombre; // Guardar nombre original
+    cliente.nombreOriginal = clienteData.nombre;
 
     await docRef.set({ ...cliente });
+    console.log('✅ Cliente creado:', idPersonalizado);
 
-    console.log('✅ Cliente creado exitosamente con ID:', idPersonalizado);
-
-    // ============================================
-    // 🔥 NUEVA NOTIFICACIÓN
-    // ============================================
     await notificarClienteNuevo({ id: idPersonalizado, ...cliente });
 
     res.status(201).json({
@@ -107,36 +85,32 @@ router.post('/', async (req, res) => {
       data: { id: idPersonalizado, ...cliente },
       message: 'Cliente creado exitosamente'
     });
-
   } catch (error) {
     console.error('❌ Error creando cliente:', error);
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
-// PUT /api/clientes/:id - Actualizar cliente (MODIFICADO)
+// ============================================
+// PUT /api/clientes/:id - Actualizar cliente
+// 🔥 OPCIÓN A: ID FIJO (no migra al cambiar nombre)
+// ============================================
 router.put('/:id', async (req, res) => {
   try {
     const clienteData = req.body;
-    const oldId = req.params.id;
-    console.log('Actualizando cliente:', oldId, clienteData);
+    const clienteId = req.params.id;
+    console.log('Actualizando cliente:', clienteId, clienteData);
 
-    const clienteRef = db.collection('clientes').doc(oldId);
+    const clienteRef = db.collection('clientes').doc(clienteId);
     const clienteDoc = await clienteRef.get();
 
     if (!clienteDoc.exists) {
-      return res.status(404).json({
-        success: false,
-        error: 'Cliente no encontrado'
-      });
+      return res.status(404).json({ success: false, error: 'Cliente no encontrado' });
     }
 
     const datosActuales = clienteDoc.data();
 
-    // Verificar si la cédula ya existe en otro cliente
+    // Verificar cédula duplicada en otro cliente
     if (clienteData.cedula && clienteData.cedula !== datosActuales.cedula) {
       const cedulaExistente = await db.collection('clientes')
         .where('cedula', '==', clienteData.cedula)
@@ -150,99 +124,183 @@ router.put('/:id', async (req, res) => {
       }
     }
 
-    // 🔥 Si el nombre cambió, necesitamos cambiar el ID del documento
-    if (clienteData.nombre && clienteData.nombre !== datosActuales.nombre) {
-      const nuevoId = await generarIdUnico(clienteData.nombre);
-      console.log(`🔄 Nombre cambiado: ${datosActuales.nombre} → ${clienteData.nombre}`);
-      console.log(`📝 Nuevo ID: ${nuevoId} (anterior: ${oldId})`);
-      
-      // Crear nuevo documento con el nuevo ID
-      const nuevoDocRef = db.collection('clientes').doc(nuevoId);
-      const nuevoDocData = {
-        ...datosActuales,
-        ...clienteData,
-        id: nuevoId,
-        nombreOriginal: clienteData.nombre,
-        fechaActualizacion: new Date(),
-        idAnterior: oldId // Registrar cambio de ID
-      };
-      
-      await nuevoDocRef.set(nuevoDocData);
-      
-      // Eliminar documento antiguo
-      await clienteRef.delete();
-      
-      console.log('✅ Cliente migrado a nuevo ID:', nuevoId);
-      
-      return res.json({
-        success: true,
-        data: { id: nuevoId, ...nuevoDocData },
-        message: 'Cliente actualizado exitosamente (ID cambiado)'
-      });
-    }
-    
-    // Si el nombre no cambió, solo actualizar
-    await clienteRef.update({
+    // 🔥 OPCIÓN A: Si el nombre cambió, solo actualizamos nombre y nombreOriginal
+    // El ID del documento NO cambia (mantiene compatibilidad con préstamos/pagos)
+    const clienteActualizado = new Cliente({
+      ...datosActuales,
       ...clienteData,
+      id: clienteId,
+      fechaCreacion: datosActuales.fechaCreacion,
       fechaActualizacion: new Date()
     });
 
-    console.log('✅ Cliente actualizado exitosamente:', oldId);
+    await clienteRef.update({ ...clienteActualizado });
+
+    console.log('✅ Cliente actualizado:', clienteId);
 
     res.json({
       success: true,
-      data: { id: oldId, ...clienteData },
+      data: { id: clienteId, ...clienteActualizado },
       message: 'Cliente actualizado exitosamente'
     });
-
   } catch (error) {
     console.error('❌ Error actualizando cliente:', error);
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
-// GET /api/clientes/:id - Obtener cliente específico (SIN CAMBIOS)
+// ============================================
+// GET /api/clientes/:id - Obtener cliente
+// ============================================
 router.get('/:id', async (req, res) => {
   try {
     const clienteDoc = await db.collection('clientes').doc(req.params.id).get();
-    
+
     if (!clienteDoc.exists) {
-      return res.status(404).json({
-        success: false,
-        error: 'Cliente no encontrado'
-      });
+      return res.status(404).json({ success: false, error: 'Cliente no encontrado' });
     }
 
     res.json({
       success: true,
       data: { id: clienteDoc.id, ...clienteDoc.data() }
     });
-
   } catch (error) {
     console.error('Error obteniendo cliente:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// DELETE /api/clientes/:id - Eliminar cliente (SIN CAMBIOS)
+// ============================================
+// GET /api/clientes/:id/prestamos - Préstamos del cliente
+// ⚠️ Requiere índice: prestamos (clienteID ASC, fechaPrestamo DESC)
+// ============================================
+router.get('/:id/prestamos', async (req, res) => {
+  try {
+    const clienteId = req.params.id;
+
+    const snapshot = await db.collection('prestamos')
+      .where('clienteID', '==', clienteId)
+      .orderBy('fechaPrestamo', 'desc')
+      .get();
+
+    const prestamos = [];
+    snapshot.forEach(doc => {
+      prestamos.push({ id: doc.id, ...doc.data() });
+    });
+
+    res.json({ success: true, data: prestamos, count: prestamos.length });
+  } catch (error) {
+    console.error('Error obteniendo préstamos del cliente:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============================================
+// GET /api/clientes/:id/pagos - Pagos del cliente
+// ⚠️ Requiere índice: pagos (clienteID ASC, fechaPago DESC)
+// ============================================
+router.get('/:id/pagos', async (req, res) => {
+  try {
+    const clienteId = req.params.id;
+
+    const snapshot = await db.collection('pagos')
+      .where('clienteID', '==', clienteId)
+      .orderBy('fechaPago', 'desc')
+      .get();
+
+    const pagos = [];
+    snapshot.forEach(doc => {
+      pagos.push({ id: doc.id, ...doc.data() });
+    });
+
+    res.json({ success: true, data: pagos, count: pagos.length });
+  } catch (error) {
+    console.error('Error obteniendo pagos del cliente:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============================================
+// GET /api/clientes/:id/resumen - Resumen financiero del cliente
+// ============================================
+router.get('/:id/resumen', async (req, res) => {
+  try {
+    const clienteId = req.params.id;
+
+    const [prestamosSnap, pagosSnap] = await Promise.all([
+      db.collection('prestamos').where('clienteID', '==', clienteId).get(),
+      db.collection('pagos').where('clienteID', '==', clienteId).get()
+    ]);
+
+    let totalPrestado = 0;
+    let capitalPendiente = 0;
+    let prestamosActivos = 0;
+    let prestamosCompletados = 0;
+    let comisionesGeneradas = 0;
+
+    prestamosSnap.forEach(doc => {
+      const p = doc.data();
+      totalPrestado += Number(p.montoPrestado || 0);
+      capitalPendiente += Number(p.capitalRestante || 0);
+      if (p.estado === 'activo') prestamosActivos++;
+      if (p.estado === 'completado') prestamosCompletados++;
+    });
+
+    let totalPagado = 0;
+    let totalInteresPagado = 0;
+    let totalCapitalPagado = 0;
+    let totalMoraPagada = 0;
+
+    pagosSnap.forEach(doc => {
+      const p = doc.data();
+      totalPagado += Number(p.montoTotal || 0);
+      totalInteresPagado += Number(p.montoInteres || 0);
+      totalCapitalPagado += Number(p.montoCapital || 0);
+      totalMoraPagada += Number(p.montoMora || 0);
+    });
+
+    // Comisiones: solo si el préstamo tiene generarComision
+    prestamosSnap.forEach(doc => {
+      const p = doc.data();
+      if (p.generarComision && p.garanteID) {
+        // Aproximado: interés total * % comisión
+        const interesGenerado = Number(p.montoPrestado || 0) - Number(p.capitalRestante || 0);
+        comisionesGeneradas += interesGenerado * (Number(p.porcentajeComision || 50) / 100);
+      }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        totalPrestamos: prestamosSnap.size,
+        prestamosActivos,
+        prestamosCompletados,
+        totalPrestado,
+        capitalPendiente,
+        totalPagado,
+        totalInteresPagado,
+        totalCapitalPagado,
+        totalMoraPagada,
+        comisionesGeneradas,
+        totalPagos: pagosSnap.size
+      }
+    });
+  } catch (error) {
+    console.error('Error obteniendo resumen del cliente:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============================================
+// DELETE /api/clientes/:id - Soft delete
+// ============================================
 router.delete('/:id', async (req, res) => {
   try {
-    console.log('Eliminando cliente:', req.params.id);
-
     const clienteRef = db.collection('clientes').doc(req.params.id);
     const clienteDoc = await clienteRef.get();
 
     if (!clienteDoc.exists) {
-      return res.status(404).json({
-        success: false,
-        error: 'Cliente no encontrado'
-      });
+      return res.status(404).json({ success: false, error: 'Cliente no encontrado' });
     }
 
     await clienteRef.update({
@@ -250,27 +308,18 @@ router.delete('/:id', async (req, res) => {
       fechaEliminacion: new Date()
     });
 
-    console.log('Cliente marcado como inactivo:', req.params.id);
-
-    res.json({
-      success: true,
-      message: 'Cliente eliminado exitosamente'
-    });
-
+    res.json({ success: true, message: 'Cliente eliminado exitosamente' });
   } catch (error) {
     console.error('Error eliminando cliente:', error);
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
-// GET /api/clientes (MODIFICADO - ordenar correctamente)
+// ============================================
+// GET /api/clientes - Listar clientes activos
+// ============================================
 router.get('/', async (req, res) => {
   try {
-    console.log('Obteniendo lista de clientes...');
-    
     const clientesSnapshot = await db.collection('clientes')
       .where('activo', '==', true)
       .get();
@@ -280,45 +329,23 @@ router.get('/', async (req, res) => {
       clientes.push({ id: doc.id, ...doc.data() });
     });
 
-    // Ordenar por nombre manualmente (porque orderBy puede fallar sin índice)
     clientes.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
 
-    console.log(`Se encontraron ${clientes.length} clientes activos`);
-
-    res.json({
-      success: true,
-      data: clientes,
-      count: clientes.length
-    });
-
+    res.json({ success: true, data: clientes, count: clientes.length });
   } catch (error) {
     console.error('Error obteniendo clientes:', error);
-    
-    // Fallback sin filtro
+
     try {
-      console.log('Intentando obtener clientes sin filtro...');
       const clientesSnapshot = await db.collection('clientes').get();
       const clientes = [];
       clientesSnapshot.forEach(doc => {
         const data = doc.data();
-        if (data.activo !== false) {
-          clientes.push({ id: doc.id, ...data });
-        }
+        if (data.activo !== false) clientes.push({ id: doc.id, ...data });
       });
-      
       clientes.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
-      
-      res.json({
-        success: true,
-        data: clientes,
-        count: clientes.length,
-        warning: 'Usando datos sin filtro activo - índice en creación'
-      });
+      res.json({ success: true, data: clientes, count: clientes.length });
     } catch (fallbackError) {
-      res.status(500).json({
-        success: false,
-        error: 'Error obteniendo clientes: ' + fallbackError.message
-      });
+      res.status(500).json({ success: false, error: fallbackError.message });
     }
   }
 });

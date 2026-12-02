@@ -52,23 +52,19 @@ import * as XLSX from 'xlsx';
 // Formato: "Documento - JuanPerez3-4-26"
 // ============================================
 function generarIdDocumentoPersonalizado(clienteNombre, fecha = new Date()) {
-  // Limpiar nombre del cliente
   const nombreLimpio = clienteNombre
     .toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^a-z0-9]/g, '');
   
-  // Formatear fecha: D-M-YY
   const dia = fecha.getDate();
   const mes = fecha.getMonth() + 1;
   const año = fecha.getFullYear().toString().slice(-2);
   const fechaFormateada = `${dia}-${mes}-${año}`;
   
-  // Generar ID final
   let idGenerado = `Documento - ${nombreLimpio}${fechaFormateada}`;
   
-  // Limitar longitud máxima
   if (idGenerado.length > 100) {
     idGenerado = idGenerado.substring(0, 100);
   }
@@ -85,14 +81,12 @@ const crearDocumentoConIdPersonalizado = async (documentoData) => {
     const clienteNombre = documentoData.cliente || documentoData.clienteNombre;
     const idPersonalizado = generarIdDocumentoPersonalizado(clienteNombre, new Date());
     
-    // Verificar si ya existe un documento con ese ID
     const docRef = doc(db, 'documentos', idPersonalizado);
     const docSnap = await getDoc(docRef);
     
     let documentoId;
     
     if (docSnap.exists()) {
-      // Si ya existe, agregar timestamp para hacerlo único
       const timestamp = Date.now();
       documentoId = `${idPersonalizado}_${timestamp}`;
       const nuevoDocRef = doc(db, 'documentos', documentoId);
@@ -116,7 +110,6 @@ const crearDocumentoConIdPersonalizado = async (documentoData) => {
 // ============================================
 const crearFormularioYDocumentoConIdPersonalizado = async (solicitudData, solicitudId, user) => {
   try {
-    // Crear formulario (puede mantener ID automático)
     const formularioData = {
       tipo: 'solicitud',
       cliente: solicitudData.clienteNombre,
@@ -138,7 +131,6 @@ const crearFormularioYDocumentoConIdPersonalizado = async (solicitudData, solici
     const formulariosRef = collection(db, 'formularios');
     const formularioDoc = await addDoc(formulariosRef, formularioData);
 
-    // Crear documento con ID PERSONALIZADO
     const documentoData = {
       tipo: 'contrato',
       nombre: `Contrato de Préstamo - ${solicitudData.clienteNombre}`,
@@ -289,7 +281,7 @@ const StatsCard = ({ icon: Icon, label, value, subValue, gradient, trend }) => {
       <motion.div
         onHoverStart={() => setIsHovered(true)}
         onHoverEnd={() => setIsHovered(false)}
-        className={`relative overflow-hidden rounded-xl p-5 ${
+        className={`relative overflow-hidden rounded-xl p-4 sm:p-5 ${
           theme === 'dark' 
             ? 'bg-gray-800/80 border-gray-700' 
             : 'bg-white border-gray-200'
@@ -298,21 +290,21 @@ const StatsCard = ({ icon: Icon, label, value, subValue, gradient, trend }) => {
         <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${gradientColors[gradient]} opacity-10 rounded-full blur-3xl`} />
         
         <div className="relative flex items-start justify-between">
-          <div>
-            <p className={`text-sm font-medium ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+          <div className="min-w-0 flex-1">
+            <p className={`text-xs sm:text-sm font-medium truncate ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
               {label}
             </p>
-            <p className={`text-2xl font-bold mt-1 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+            <p className={`text-lg sm:text-2xl font-bold mt-1 truncate ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
               {value}
             </p>
             {subValue && (
-              <p className={`text-xs ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'} mt-1`}>
+              <p className={`text-[10px] sm:text-xs truncate ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'} mt-1`}>
                 {subValue}
               </p>
             )}
           </div>
-          <div className={`p-3 bg-gradient-to-br ${gradientColors[gradient]} rounded-xl shadow-lg`}>
-            <Icon className="h-6 w-6 text-white" />
+          <div className={`p-2 sm:p-3 bg-gradient-to-br ${gradientColors[gradient]} rounded-xl shadow-lg flex-shrink-0 ml-2`}>
+            <Icon className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
           </div>
         </div>
         
@@ -510,9 +502,9 @@ const AdvancedFilters = ({ isOpen, onClose, filtros, onFilterChange }) => {
       className="mb-6"
     >
       <GlassCard>
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <div className="flex justify-between items-center mb-4">
-            <h3 className={`text-lg font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+            <h3 className={`text-base sm:text-lg font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
               Filtros Avanzados
             </h3>
             <button
@@ -525,7 +517,7 @@ const AdvancedFilters = ({ isOpen, onClose, filtros, onFilterChange }) => {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div>
               <label className={`block text-sm font-medium mb-1 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
                 Fecha Desde
@@ -593,7 +585,7 @@ const AdvancedFilters = ({ isOpen, onClose, filtros, onFilterChange }) => {
             </div>
           </div>
 
-          <div className="flex justify-end space-x-3 mt-4">
+          <div className="flex flex-wrap justify-end gap-2 mt-4">
             <button
               onClick={() => {
                 onFilterChange('reset');
@@ -1073,9 +1065,6 @@ const Solicitudes = () => {
     fetchEstadisticasAvanzadas();
   };
 
-  // ============================================
-  // 🔥 HANDLE SAVE SOLICITUD - CREAR SOLICITUD Y GENERAR DOCUMENTO CON ID PERSONALIZADO
-  // ============================================
   const handleSaveSolicitud = async (solicitudData) => {
     try {
       setError('');
@@ -1097,7 +1086,6 @@ const Solicitudes = () => {
         setSuccess(message);
         
         if (!editingSolicitud && solicitudId) {
-          // 🔥 Crear documento con ID PERSONALIZADO en Firestore
           const resultado = await crearFormularioYDocumentoConIdPersonalizado(solicitudData, solicitudId, user);
           
           if (resultado) {
@@ -1108,7 +1096,6 @@ const Solicitudes = () => {
               documentoId: resultado.documentoId
             });
             
-            // 🔥 GENERAR Y DESCARGAR CONTRATO PDF AUTOMÁTICAMENTE
             generarContratoPDFManual(solicitudData);
           }
           
@@ -1339,34 +1326,39 @@ Puede revisar la solicitud en el sistema.
 
   return (
     <div className="space-y-6">
+      {/* ============================================ */}
+      {/* 🔥 HEADER RESPONSIVE - CORREGIDO PARA MÓVILES PEQUEÑOS */}
+      {/* ============================================ */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         className="relative overflow-hidden"
       >
         <div className="absolute inset-0 bg-gradient-to-r from-red-600/20 to-red-800/20 rounded-2xl blur-3xl"></div>
-        <div className={`relative bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl rounded-2xl shadow-2xl p-6 border border-red-600/20`}>
+        <div className={`relative bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl rounded-2xl shadow-2xl p-4 sm:p-6 border border-red-600/20`}>
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-gradient-to-br from-red-600 to-red-800 rounded-xl shadow-lg">
-                <SparklesIcon className="h-6 w-6 text-white" />
+            {/* Icono + Título */}
+            <div className="flex items-center space-x-3 sm:space-x-4 min-w-0 w-full sm:w-auto">
+              <div className="p-2 sm:p-3 bg-gradient-to-br from-red-600 to-red-800 rounded-xl shadow-lg flex-shrink-0">
+                <SparklesIcon className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
-              <div>
-                <h1 className={`text-2xl sm:text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+              <div className="min-w-0">
+                <h1 className={`text-lg sm:text-2xl lg:text-3xl font-bold truncate ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                   Solicitudes de Préstamos
                 </h1>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-                  Sistema de evaluación y aprobación de solicitudes
+                <p className={`text-xs sm:text-sm truncate ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Sistema de evaluación y aprobación
                 </p>
               </div>
             </div>
             
-            <div className="flex items-center space-x-2 w-full sm:w-auto">
+            {/* 🔥 BOTONES RESPONSIVE CON WRAP EN MÓVIL */}
+            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto sm:flex-nowrap">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowFilters(!showFilters)}
-                className={`p-3 rounded-lg transition-all ${
+                className={`p-2 sm:p-3 rounded-lg transition-all ${
                   showFilters
                     ? 'bg-red-600 text-white'
                     : theme === 'dark'
@@ -1375,14 +1367,14 @@ Puede revisar la solicitud en el sistema.
                 }`}
                 title="Filtros avanzados"
               >
-                <FunnelIcon className="h-5 w-5" />
+                <FunnelIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </motion.button>
 
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowSearch(!showSearch)}
-                className={`p-3 rounded-lg transition-all ${
+                className={`p-2 sm:p-3 rounded-lg transition-all ${
                   showSearch
                     ? 'bg-red-600 text-white'
                     : theme === 'dark'
@@ -1391,7 +1383,7 @@ Puede revisar la solicitud en el sistema.
                 }`}
                 title="Buscar solicitudes"
               >
-                <MagnifyingGlassIcon className="h-5 w-5" />
+                <MagnifyingGlassIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </motion.button>
 
               <motion.button
@@ -1399,14 +1391,14 @@ Puede revisar la solicitud en el sistema.
                 whileTap={{ scale: 0.95 }}
                 onClick={exportarPDF}
                 disabled={filteredSolicitudes.length === 0}
-                className={`p-3 rounded-lg transition-all ${
+                className={`p-2 sm:p-3 rounded-lg transition-all ${
                   theme === 'dark'
                     ? 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 } disabled:opacity-50`}
                 title="Exportar PDF"
               >
-                <DocumentTextIcon className="h-5 w-5" />
+                <DocumentTextIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </motion.button>
 
               <motion.button
@@ -1414,38 +1406,40 @@ Puede revisar la solicitud en el sistema.
                 whileTap={{ scale: 0.95 }}
                 onClick={exportarExcel}
                 disabled={filteredSolicitudes.length === 0}
-                className={`p-3 rounded-lg transition-all ${
+                className={`p-2 sm:p-3 rounded-lg transition-all ${
                   theme === 'dark'
                     ? 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 } disabled:opacity-50`}
                 title="Exportar Excel"
               >
-                <TableCellsIcon className="h-5 w-5" />
+                <TableCellsIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </motion.button>
 
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={fetchSolicitudes}
-                className={`p-3 rounded-lg transition-all ${
+                className={`p-2 sm:p-3 rounded-lg transition-all ${
                   theme === 'dark'
                     ? 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
                 title="Refrescar datos"
               >
-                <ArrowPathIcon className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
+                <ArrowPathIcon className={`h-4 w-4 sm:h-5 sm:w-5 ${loading ? 'animate-spin' : ''}`} />
               </motion.button>
 
+              {/* 🔥 BOTÓN NUEVO: icono + texto visible solo en móvil */}
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={handleCreateSolicitud}
-                className="p-3 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg shadow-lg hover:shadow-xl transition-all"
+                className="flex items-center justify-center gap-2 px-3 py-2 sm:p-3 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg shadow-lg hover:shadow-xl transition-all min-w-[44px]"
                 title="Nueva solicitud"
               >
-                <PlusIcon className="h-5 w-5" />
+                <PlusIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                <span className="text-sm font-medium sm:hidden">Nuevo</span>
               </motion.button>
             </div>
           </div>
@@ -1539,7 +1533,7 @@ Puede revisar la solicitud en el sistema.
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard
           icon={DocumentTextIcon}
           label="Total Solicitudes"

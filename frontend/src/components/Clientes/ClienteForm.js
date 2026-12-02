@@ -19,7 +19,12 @@ import {
   BriefcaseIcon,
   CurrencyDollarIcon,
   MapPinIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  BanknotesIcon,
+  PlusIcon,
+  TrashIcon,
+  ShieldCheckIcon,
+  DocumentTextIcon
 } from '@heroicons/react/24/outline';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -160,10 +165,6 @@ const TechSelect = ({ icon: Icon, label, error, value, onChange, options, placeh
   const { theme } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
 
-  const handleChange = (e) => {
-    onChange(e);
-  };
-
   return (
     <motion.div 
       className="space-y-1"
@@ -194,7 +195,7 @@ const TechSelect = ({ icon: Icon, label, error, value, onChange, options, placeh
           <select
             name={name}
             value={value}
-            onChange={handleChange}
+            onChange={onChange}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             disabled={disabled}
@@ -311,6 +312,50 @@ const FotoPreview = ({ fotoUrl, onFotoChange, onFotoRemove }) => {
 };
 
 // ============================================
+// COMPONENTE DE REFERENCIA PERSONAL (ITEM)
+// ============================================
+const ReferenciaItem = ({ referencia, onRemove }) => {
+  const { theme } = useTheme();
+  return (
+    <div className={`flex items-center justify-between p-2 mb-2 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-medium truncate ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+          {referencia.nombre}
+        </p>
+        <p className={`text-xs ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+          {referencia.telefono} {referencia.parentesco && `· ${referencia.parentesco}`}
+        </p>
+      </div>
+      <button type="button" onClick={onRemove} className="text-red-600 hover:text-red-800 ml-2">
+        <TrashIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+};
+
+// ============================================
+// COMPONENTE DE DOCUMENTO (ITEM)
+// ============================================
+const DocumentoItem = ({ documento, onRemove }) => {
+  const { theme } = useTheme();
+  return (
+    <div className={`flex items-center justify-between p-2 mb-2 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-medium truncate ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+          {documento.tipo}
+        </p>
+        <a href={documento.url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline truncate block">
+          {documento.url}
+        </a>
+      </div>
+      <button type="button" onClick={onRemove} className="text-red-600 hover:text-red-800 ml-2">
+        <TrashIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+};
+
+// ============================================
 // COMPONENTE PRINCIPAL
 // ============================================
 const ClienteForm = ({ cliente, onSave, onCancel }) => {
@@ -320,6 +365,7 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
   const [previewId, setPreviewId] = useState('');
   
   const [formData, setFormData] = useState({
+    // Campos originales
     nombre: '',
     cedula: '',
     edad: '',
@@ -333,9 +379,26 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
     provincia: '',
     pais: 'República Dominicana',
     activo: true,
-    foto: '',
-    notas: ''
+    fotoUrl: '',
+    notas: '',
+    // 🔥 Campos nuevos
+    fechaNacimiento: '',
+    estadoCivil: '',
+    ocupacion: '',
+    ingresosAdicionales: '',
+    gastosMensuales: '',
+    bancoCliente: '',
+    cuentaCliente: '',
+    tipoCuenta: 'ahorro',
+    fechaIngreso: '',
+    referenciasPersonales: [],
+    documentos: [],
+    scoreCrediticio: ''
   });
+
+  // Estado temporal para agregar referencias/documentos
+  const [nuevaReferencia, setNuevaReferencia] = useState({ nombre: '', telefono: '', parentesco: '' });
+  const [nuevoDocumento, setNuevoDocumento] = useState({ tipo: '', url: '' });
 
   const [errors, setErrors] = useState({});
 
@@ -347,16 +410,29 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
         edad: cliente.edad || '',
         celular: cliente.celular || '',
         email: cliente.email || '',
-        trabajo: cliente.trabajo || '',
+        trabajo: cliente.trabajo || cliente.lugarTrabajo || '',
         sueldo: cliente.sueldo || '',
-        puesto: cliente.puesto || '',
+        puesto: cliente.puesto || cliente.puestoCliente || '',
         direccion: cliente.direccion || '',
         sector: cliente.sector || '',
         provincia: cliente.provincia || '',
         pais: cliente.pais || 'República Dominicana',
         activo: cliente.activo !== undefined ? cliente.activo : true,
-        foto: cliente.foto || '',
-        notas: cliente.notas || ''
+        fotoUrl: cliente.fotoUrl || cliente.foto || '',
+        notas: cliente.notas || '',
+        // Nuevos
+        fechaNacimiento: cliente.fechaNacimiento || '',
+        estadoCivil: cliente.estadoCivil || '',
+        ocupacion: cliente.ocupacion || '',
+        ingresosAdicionales: cliente.ingresosAdicionales || '',
+        gastosMensuales: cliente.gastosMensuales || '',
+        bancoCliente: cliente.bancoCliente || '',
+        cuentaCliente: cliente.cuentaCliente || '',
+        tipoCuenta: cliente.tipoCuenta || 'ahorro',
+        fechaIngreso: cliente.fechaIngreso || '',
+        referenciasPersonales: cliente.referenciasPersonales || [],
+        documentos: cliente.documentos || [],
+        scoreCrediticio: cliente.scoreCrediticio || ''
       });
     }
   }, [cliente]);
@@ -383,11 +459,11 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
   };
 
   const handleFotoChange = (fotoUrl) => {
-    setFormData(prev => ({ ...prev, foto: fotoUrl }));
+    setFormData(prev => ({ ...prev, fotoUrl }));
   };
 
   const handleFotoRemove = () => {
-    setFormData(prev => ({ ...prev, foto: '' }));
+    setFormData(prev => ({ ...prev, fotoUrl: '' }));
   };
 
   const validateForm = () => {
@@ -398,19 +474,9 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
     if (!formData.celular.trim()) newErrors.celular = 'El celular es requerido';
     if (!formData.edad || formData.edad < 18) newErrors.edad = 'La edad debe ser mayor a 18 años';
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Email inválido';
-    if (formData.foto && !isValidUrl(formData.foto)) newErrors.foto = 'La URL de la foto no es válida';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
-
-  const isValidUrl = (string) => {
-    try {
-      new URL(string);
-      return true;
-    } catch (_) {
-      return false;
-    }
   };
 
   const handleSubmit = (e) => {
@@ -419,6 +485,12 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
     if (validateForm()) {
       const dataToSend = {
         ...formData,
+        // Normalizar tipos
+        sueldo: formData.sueldo ? parseFloat(formData.sueldo) : 0,
+        edad: formData.edad ? parseInt(formData.edad) : null,
+        ingresosAdicionales: formData.ingresosAdicionales ? parseFloat(formData.ingresosAdicionales) : 0,
+        gastosMensuales: formData.gastosMensuales ? parseFloat(formData.gastosMensuales) : 0,
+        scoreCrediticio: formData.scoreCrediticio ? parseFloat(formData.scoreCrediticio) : null,
         ...(cliente ? {} : { creadoPor: user?.email, fechaRegistro: new Date().toISOString() })
       };
       onSave(dataToSend);
@@ -456,6 +528,20 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
     { value: 'Baoruco', label: 'Baoruco' },
     { value: 'Pedernales', label: 'Pedernales' },
     { value: 'San José de Ocoa', label: 'San José de Ocoa' }
+  ];
+
+  const estadosCiviles = [
+    { value: 'soltero', label: 'Soltero/a' },
+    { value: 'casado', label: 'Casado/a' },
+    { value: 'divorciado', label: 'Divorciado/a' },
+    { value: 'viudo', label: 'Viudo/a' },
+    { value: 'union-libre', label: 'Unión Libre' }
+  ];
+
+  const tiposCuenta = [
+    { value: 'ahorro', label: 'Ahorro' },
+    { value: 'corriente', label: 'Corriente' },
+    { value: 'nomina', label: 'Nómina' }
   ];
 
   return (
@@ -536,11 +622,11 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
                 {/* Foto de perfil */}
                 <div className="mb-6">
                   <FotoPreview
-                    fotoUrl={formData.foto}
+                    fotoUrl={formData.fotoUrl}
                     onFotoChange={handleFotoChange}
                     onFotoRemove={handleFotoRemove}
                   />
-                  {errors.foto && <p className="text-xs text-red-600 mt-1">{errors.foto}</p>}
+                  {errors.fotoUrl && <p className="text-xs text-red-600 mt-1">{errors.fotoUrl}</p>}
                 </div>
 
                 {/* Información Personal */}
@@ -585,6 +671,15 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
                     />
 
                     <TechInput
+                      icon={CalendarIcon}
+                      label="Fecha de Nacimiento"
+                      name="fechaNacimiento"
+                      type="date"
+                      value={formData.fechaNacimiento}
+                      onChange={handleChange}
+                    />
+
+                    <TechInput
                       icon={PhoneIcon}
                       label="Celular"
                       name="celular"
@@ -605,9 +700,28 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
                       placeholder="Ej: cliente@email.com"
                       error={errors.email}
                     />
+
+                    <TechSelect
+                      icon={UserIcon}
+                      label="Estado Civil"
+                      name="estadoCivil"
+                      value={formData.estadoCivil}
+                      onChange={handleChange}
+                      options={estadosCiviles}
+                      placeholder="Seleccionar estado civil"
+                    />
+
+                    <TechInput
+                      icon={BriefcaseIcon}
+                      label="Ocupación"
+                      name="ocupacion"
+                      value={formData.ocupacion}
+                      onChange={handleChange}
+                      placeholder="Ej: Comerciante"
+                    />
                   </div>
 
-                  {/* 🔥 PREVIEW DEL ID PERSONALIZADO - NUEVO */}
+                  {/* Preview del ID */}
                   {formData.nombre && (
                     <div className="mt-4 md:col-span-2">
                       <div className={`p-3 rounded-lg ${
@@ -674,6 +788,71 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
                       onChange={handleChange}
                       placeholder="Ej: 35000"
                     />
+
+                    <TechInput
+                      icon={CalendarIcon}
+                      label="Fecha de Ingreso"
+                      name="fechaIngreso"
+                      type="date"
+                      value={formData.fechaIngreso}
+                      onChange={handleChange}
+                    />
+
+                    <TechInput
+                      icon={CurrencyDollarIcon}
+                      label="Ingresos Adicionales (DOP)"
+                      name="ingresosAdicionales"
+                      type="number"
+                      value={formData.ingresosAdicionales}
+                      onChange={handleChange}
+                      placeholder="Ej: 5000"
+                    />
+
+                    <TechInput
+                      icon={CurrencyDollarIcon}
+                      label="Gastos Mensuales (DOP)"
+                      name="gastosMensuales"
+                      type="number"
+                      value={formData.gastosMensuales}
+                      onChange={handleChange}
+                      placeholder="Ej: 15000"
+                    />
+                  </div>
+                </div>
+
+                {/* Información Bancaria */}
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <h3 className={`text-base sm:text-lg font-semibold mb-4 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    Información Bancaria
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <TechInput
+                      icon={BanknotesIcon}
+                      label="Banco"
+                      name="bancoCliente"
+                      value={formData.bancoCliente}
+                      onChange={handleChange}
+                      placeholder="Ej: Banco de Reservas"
+                    />
+
+                    <TechInput
+                      icon={BanknotesIcon}
+                      label="Número de Cuenta"
+                      name="cuentaCliente"
+                      value={formData.cuentaCliente}
+                      onChange={handleChange}
+                      placeholder="Ej: 9607740826"
+                    />
+
+                    <TechSelect
+                      icon={BanknotesIcon}
+                      label="Tipo de Cuenta"
+                      name="tipoCuenta"
+                      value={formData.tipoCuenta}
+                      onChange={handleChange}
+                      options={tiposCuenta}
+                      placeholder="Seleccionar tipo"
+                    />
                   </div>
                 </div>
 
@@ -724,24 +903,136 @@ const ClienteForm = ({ cliente, onSave, onCancel }) => {
                   </div>
                 </div>
 
-                {/* Notas adicionales */}
+                {/* Referencias Personales */}
                 <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
                   <h3 className={`text-base sm:text-lg font-semibold mb-4 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                    Notas adicionales
+                    Referencias Personales
                   </h3>
-                  <div className="relative group">
-                    <textarea
-                      name="notas"
-                      value={formData.notas}
-                      onChange={handleChange}
-                      rows="3"
-                      className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 text-sm rounded-lg border-2 ${
-                        theme === 'dark'
-                          ? 'bg-gray-800 border-gray-700 text-white focus:border-red-500'
-                          : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'
-                      } focus:ring-2 focus:ring-red-500/20 outline-none transition-all resize-none`}
-                      placeholder="Información adicional relevante..."
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
+                    <input
+                      type="text"
+                      placeholder="Nombre"
+                      value={nuevaReferencia.nombre}
+                      onChange={(e) => setNuevaReferencia({ ...nuevaReferencia, nombre: e.target.value })}
+                      className={`px-3 py-2 rounded-lg border-2 text-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
                     />
+                    <input
+                      type="text"
+                      placeholder="Teléfono"
+                      value={nuevaReferencia.telefono}
+                      onChange={(e) => setNuevaReferencia({ ...nuevaReferencia, telefono: e.target.value })}
+                      className={`px-3 py-2 rounded-lg border-2 text-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Parentesco"
+                      value={nuevaReferencia.parentesco}
+                      onChange={(e) => setNuevaReferencia({ ...nuevaReferencia, parentesco: e.target.value })}
+                      className={`px-3 py-2 rounded-lg border-2 text-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (nuevaReferencia.nombre && nuevaReferencia.telefono) {
+                          setFormData(prev => ({ ...prev, referenciasPersonales: [...prev.referenciasPersonales, nuevaReferencia] }));
+                          setNuevaReferencia({ nombre: '', telefono: '', parentesco: '' });
+                        }
+                      }}
+                      className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm flex items-center justify-center"
+                    >
+                      <PlusIcon className="h-4 w-4 mr-1" /> Agregar
+                    </button>
+                  </div>
+
+                  {formData.referenciasPersonales.map((ref, i) => (
+                    <ReferenciaItem
+                      key={i}
+                      referencia={ref}
+                      onRemove={() => setFormData(prev => ({ ...prev, referenciasPersonales: prev.referenciasPersonales.filter((_, idx) => idx !== i) }))}
+                    />
+                  ))}
+                </div>
+
+                {/* Documentos */}
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <h3 className={`text-base sm:text-lg font-semibold mb-4 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    Documentos
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
+                    <input
+                      type="text"
+                      placeholder="Tipo (cédula, contrato...)"
+                      value={nuevoDocumento.tipo}
+                      onChange={(e) => setNuevoDocumento({ ...nuevoDocumento, tipo: e.target.value })}
+                      className={`px-3 py-2 rounded-lg border-2 text-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    />
+                    <input
+                      type="url"
+                      placeholder="URL del documento"
+                      value={nuevoDocumento.url}
+                      onChange={(e) => setNuevoDocumento({ ...nuevoDocumento, url: e.target.value })}
+                      className={`px-3 py-2 rounded-lg border-2 text-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (nuevoDocumento.tipo && nuevoDocumento.url) {
+                          setFormData(prev => ({ ...prev, documentos: [...prev.documentos, nuevoDocumento] }));
+                          setNuevoDocumento({ tipo: '', url: '' });
+                        }
+                      }}
+                      className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm flex items-center justify-center"
+                    >
+                      <PlusIcon className="h-4 w-4 mr-1" /> Agregar
+                    </button>
+                  </div>
+
+                  {formData.documentos.map((doc, i) => (
+                    <DocumentoItem
+                      key={i}
+                      documento={doc}
+                      onRemove={() => setFormData(prev => ({ ...prev, documentos: prev.documentos.filter((_, idx) => idx !== i) }))}
+                    />
+                  ))}
+                </div>
+
+                {/* Notas y Score */}
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <h3 className={`text-base sm:text-lg font-semibold mb-4 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    Notas y Evaluación
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4">
+                    <TechInput
+                      icon={ShieldCheckIcon}
+                      label="Score Crediticio (0-100)"
+                      name="scoreCrediticio"
+                      type="number"
+                      value={formData.scoreCrediticio}
+                      onChange={handleChange}
+                      placeholder="Ej: 75"
+                      min="0"
+                      max="100"
+                    />
+
+                    <div>
+                      <label className={`block text-sm font-medium mb-2 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
+                        Notas adicionales
+                      </label>
+                      <textarea
+                        name="notas"
+                        value={formData.notas}
+                        onChange={handleChange}
+                        rows="3"
+                        className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 text-sm rounded-lg border-2 ${
+                          theme === 'dark'
+                            ? 'bg-gray-800 border-gray-700 text-white focus:border-red-500'
+                            : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'
+                        } focus:ring-2 focus:ring-red-500/20 outline-none transition-all resize-none`}
+                        placeholder="Información adicional relevante..."
+                      />
+                    </div>
                   </div>
                 </div>
 

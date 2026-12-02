@@ -18,7 +18,7 @@ import {
 } from '../../utils/loanCalculations';
 import { formatFecha, toLocalDateString, toInputDateString } from '../../utils/firebaseUtils';
 
-const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
+const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error, clienteFijo = null }) => {
   const { theme } = useTheme();
   const [garantes, setGarantes] = useState([]);
   const [cargandoGarantes, setCargandoGarantes] = useState(false);
@@ -66,9 +66,20 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
     fetchGarantes();
   }, []);
 
+  // 🔥 NUEVO: Si clienteFijo, precargar el cliente
+  useEffect(() => {
+    if (clienteFijo && !prestamo) {
+      setFormData(prev => ({
+        ...prev,
+        clienteID: clienteFijo.id,
+        clienteNombre: clienteFijo.nombre
+      }));
+      setClienteSeleccionado(clienteFijo);
+    }
+  }, [clienteFijo, prestamo]);
+
   useEffect(() => {
     if (prestamo) {
-      // 🔥 Convertir fecha de DD-MM-YYYY a YYYY-MM-DD para el input
       const fechaParaInput = prestamo.fechaPrestamo ? toInputDateString(prestamo.fechaPrestamo) : new Date().toISOString().split('T')[0];
       
       setFormData({
@@ -231,13 +242,11 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
     return calcularInteresQuincenal() / 15;
   };
 
-  // 🔥 Función para generar el ID de vista previa con formato DD-MM-YYYY
   const generarIdPreview = () => {
     const nombre = clienteSeleccionado?.nombre || formData.clienteNombre || 'cliente';
     const fechaStr = formData.fechaPrestamo;
     const nombreLimpio = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').replace(/[^a-z0-9]/g, '');
     
-    // Si tenemos fecha en YYYY-MM-DD, extraer componentes
     let dia, mes, año;
     if (fechaStr && fechaStr.includes('-')) {
       const [year, month, day] = fechaStr.split('-');
@@ -254,9 +263,6 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
     return `${nombreLimpio}${dia}-${mes}-${año}`;
   };
 
-  // ============================================
-  // 🔥 HANDLE SUBMIT CORREGIDO - CONVERTIR A DD-MM-YYYY
-  // ============================================
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -264,20 +270,12 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
 
     setLoading(true);
     try {
-      // 🔥 Convertir fecha de YYYY-MM-DD a DD-MM-YYYY
       let fechaPrestamoStr = formData.fechaPrestamo;
       if (fechaPrestamoStr && fechaPrestamoStr.includes('-')) {
         const [year, month, day] = fechaPrestamoStr.split('-');
         fechaPrestamoStr = `${day}-${month}-${year}`;
       }
       
-      console.log('📅 Fecha préstamo seleccionada (DD-MM-YYYY):', fechaPrestamoStr);
-      console.log('📅 Frecuencia:', formData.frecuencia);
-      console.log('💰 Generar comisión:', formData.generarComision);
-      console.log('👤 Garante ID:', formData.garanteID);
-      console.log('📊 Porcentaje comisión:', formData.porcentajeComision);
-      
-      // 🔥 Convertir fechas personalizadas también
       let fechasPersonalizadasConvertidas = null;
       if (formData.frecuencia === 'personalizado' && formData.fechasPersonalizadas.length > 0) {
         fechasPersonalizadasConvertidas = formData.fechasPersonalizadas.map(fecha => {
@@ -294,7 +292,7 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
         montoPrestado: parseFloat(formData.montoPrestado),
         interesPercent: parseFloat(formData.interesPercent),
         capitalRestante: parseFloat(formData.montoPrestado),
-        fechaPrestamo: fechaPrestamoStr, // 🔧 ENVIAR COMO DD-MM-YYYY
+        fechaPrestamo: fechaPrestamoStr,
         diaPagoPersonalizado: formData.frecuencia === 'mensual' && formData.diaPagoPersonalizado ? 
           parseInt(formData.diaPagoPersonalizado) : null,
         diaSemana: formData.frecuencia === 'semanal' ? formData.diaSemana : null,
@@ -318,7 +316,11 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
     }
   };
 
-  const clientesActivos = clientes.filter(cliente => cliente.activo !== false);
+  // 🔥 Si clienteFijo, solo mostrar ese cliente
+  const clientesActivos = clienteFijo
+    ? [clienteFijo]
+    : clientes.filter(cliente => cliente.activo !== false);
+
   const interesQuincenal = calcularInteresQuincenal();
   const interesDiario = calcularInteresDiario();
 
@@ -380,14 +382,17 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
                       name="clienteID"
                       value={formData.clienteID}
                       onChange={handleChange}
+                      disabled={!!clienteFijo}
                       className={`w-full px-4 py-2 rounded-lg border-2 outline-none transition-all ${
+                        clienteFijo ? 'cursor-not-allowed opacity-75' : ''
+                      } ${
                         theme === 'dark'
                           ? 'bg-gray-700 border-gray-600 text-white focus:border-red-500'
                           : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'
                       }`}
                       required
                     >
-                      <option value="">Seleccionar cliente</option>
+                      {!clienteFijo && <option value="">Seleccionar cliente</option>}
                       {clientesActivos.map(cliente => (
                         <option key={cliente.id} value={cliente.id}>
                           {cliente.nombre} - {cliente.cedula} - {cliente.celular}
@@ -428,7 +433,7 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
                         <div>
                           <span className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>Sueldo:</span>
                           <p className={`font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                            {clienteSeleccionado.sueldo ? `RD$ ${clienteSeleccionado.sueldo.toLocaleString()}` : 'No especificado'}
+                            {clienteSeleccionado.sueldo ? `RD$ ${Number(clienteSeleccionado.sueldo).toLocaleString()}` : 'No especificado'}
                           </p>
                         </div>
                       </div>
@@ -884,7 +889,6 @@ const PrestamoForm = ({ prestamo, clientes = [], onSave, onCancel, error }) => {
                 </div>
               </div>
 
-              {/* ID del Préstamo - Vista Previa */}
               <div className="flex justify-between border-t pt-2">
                 <span className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>ID del Préstamo:</span>
                 <span className={`font-mono text-xs ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>

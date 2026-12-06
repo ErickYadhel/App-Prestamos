@@ -10,10 +10,10 @@
 
 const VERSION_CONFIG = {
   // Versión actual del sistema (Ej: 1.0.0, 1.1.5, 2.0.0)
-  version: '1.0.14',
+  version: '1.0.15',
   
   // Fecha de la versión en formato DD-MM-YYYY
-  fecha: '28/11/2026'
+  fecha: '6/12/2026'
 };
 // ============================================
 // DATOS DE VERSION DEL SISTEMA

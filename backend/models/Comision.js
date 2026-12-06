@@ -45,9 +45,9 @@ class Comision {
 
   // ============================================
   // MÉTODO PARA GENERAR ID PERSONALIZADO LEGIBLE
-  // Formato: ClienteNombre-GaranteNombre-Fecha (ej: JuanPerez-PedritoPerez-18-4-26)
+  // Formato: ClienteNombre-GaranteNombre-Fecha-Sufijo (ej: JuanPerez-PedritoPerez-18-4-26-1)
   // ============================================
-  static generarIdPersonalizado(clienteNombre, garanteNombre, fechaPago) {
+  static generarIdPersonalizado(clienteNombre, garanteNombre, fechaPago, sufijoUnico = '') {
     if (!clienteNombre && !garanteNombre) {
       return `comision-${Date.now()}`;
     }
@@ -97,6 +97,11 @@ class Comision {
       idBase = `comision-${fechaFormateada}`;
     }
     
+    // 🔥 AGREGAR SUFIJO ÚNICO SI EXISTE (para evitar colisiones)
+    if (sufijoUnico) {
+      idBase = `${idBase}-${sufijoUnico}`;
+    }
+    
     // Limitar longitud máxima
     if (idBase.length > 100) {
       idBase = idBase.substring(0, 100);
@@ -106,6 +111,7 @@ class Comision {
     console.log(`   Cliente: ${clienteNombre} → ${clienteLimpio}`);
     console.log(`   Garante: ${garanteNombre} → ${garanteLimpio}`);
     console.log(`   Fecha: ${fechaFormateada}`);
+    console.log(`   Sufijo: ${sufijoUnico || 'N/A'}`);
     
     return idBase;
   }

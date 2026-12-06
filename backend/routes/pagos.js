@@ -292,7 +292,7 @@ async function obtenerGaranteById(garanteID) {
 }
 
 // ============================================
-// FUNCIÓN PARA CREAR COMISIÓN AUTOMÁTICA
+// FUNCIÓN PARA CREAR COMISIÓN AUTOMÁTICA (CORREGIDA)
 // ============================================
 async function crearComisionAutomatica(prestamo, pagoId, interesPagado, fechaPagoStr) {
   try {
@@ -311,6 +311,18 @@ async function crearComisionAutomatica(prestamo, pagoId, interesPagado, fechaPag
     const porcentajeComision = prestamo.porcentajeComision || 50;
     const montoComision = (interesPagado * porcentajeComision) / 100;
     
+    // 🔥 EXTRAER EL SUFIJO ÚNICO DEL PAGO (si el pago tiene -1, -2, etc.)
+    // Ejemplo: "AbrahamJuniorAvilaDiaz-23-10-26-2" -> sufijo = "2"
+    // Ejemplo: "AbrahamJuniorAvilaDiaz-23-10-26" -> sufijo = ""
+    let sufijoUnico = '';
+    const partesPagoId = pagoId.split('-');
+    const ultimaParte = partesPagoId[partesPagoId.length - 1];
+    
+    // Si la última parte es un número, significa que es un pago duplicado
+    if (!isNaN(parseInt(ultimaParte)) && ultimaParte.length <= 3 && partesPagoId.length > 3) {
+      sufijoUnico = ultimaParte;
+    }
+    
     console.log('💰 Generando comisión automática:');
     console.log('  - Préstamo:', prestamo.id);
     console.log('  - Cliente:', prestamo.clienteNombre);
@@ -318,9 +330,17 @@ async function crearComisionAutomatica(prestamo, pagoId, interesPagado, fechaPag
     console.log('  - Interés pagado:', interesPagado);
     console.log('  - Porcentaje comisión:', porcentajeComision);
     console.log('  - Monto comisión:', montoComision);
+    console.log('  - Pago ID:', pagoId);
+    console.log('  - Sufijo único:', sufijoUnico || 'N/A');
     
+    // 🔥 PASAR EL SUFIJO AL GENERADOR DE ID
     const idPersonalizado = Comision.generarIdPersonalizado
-      ? Comision.generarIdPersonalizado(prestamo.clienteNombre, garanteNombre, stringToDate(fechaPagoStr))
+      ? Comision.generarIdPersonalizado(
+          prestamo.clienteNombre, 
+          garanteNombre, 
+          stringToDate(fechaPagoStr),
+          sufijoUnico // <--- NUEVO PARÁMETRO
+        )
       : `comision-${Date.now()}`;
     
     const comisionData = {

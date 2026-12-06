@@ -30,6 +30,8 @@ const VERSION_CONFIG = {
 // - MODULO DE PAGOS MEJORAS: Se agrego nuevo botones y forma de no limitar cantidad visible de los prestamos.
 // - MODULO DE REPORTES MEJORAS: Se agrego nuevo botones y forma de no limitar cantidad visible de los prestamos.
 // - MODULO DE LOGIN: Se agrego el boton de "Olvidé mi contraseña" para que los usuarios puedan recuperar su acceso de manera más sencilla y rápida.
+// - MODULO DE CLIENTES: Se agrego nuevo boton de "Ver historial global" para que los usuarios puedan ver el historial completo de un cliente, incluyendo todos sus prestamos y pagos, en un solo lugar.
+// - Modulo de comision: Se agrego nuevo boton de "Generar ID de comisión" para que los usuarios puedan generar un ID único para cada comisión, facilitando el seguimiento y control de las mismas.
 // ============================================
 // Función para obtener la versión formateada
 export const getVersionFormatted = () => `v${VERSION_CONFIG.version}`;
